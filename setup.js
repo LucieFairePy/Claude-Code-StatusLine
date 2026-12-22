@@ -367,7 +367,6 @@ async function runWizard() {
         if (remaining.length === 0) break;
 
         const isLast = i === numLines - 1;
-        if (isLast) { newLayout.push([...remaining]); break; }
 
         // Pick features for this line one at a time — selection order = display order
         const lineFeatures = [];
@@ -409,6 +408,10 @@ async function runWizard() {
           }]);
 
           if (pick.feat === '__done__') {
+            if (isLast) {
+              // Last line: append remaining unpicked so nothing is lost
+              lineFeatures.push(...avail);
+            }
             picking = false;
           } else {
             lineFeatures.push(pick.feat);
