@@ -24,7 +24,7 @@ The bar updates live with every message you send. When limits get critical:
 | 🤖 **Model** | The Claude model currently active in your session |
 | ⚡ **Session bar** | Remaining capacity in your 5-hour usage window |
 | ⏳ **Reset countdown** | Time until your 5-hour window resets |
-| 🪨 **Caveman badge** | Active [caveman](https://github.com/JuliusBrussee/caveman) mode, e.g. `[CAVEMAN]` or `[ULTRACAVE]`, and `[caveman off]` when inactive — hidden if caveman's hooks aren't installed |
+| 🪨 **Caveman badge** | Active [caveman](https://github.com/JuliusBrussee/caveman) mode, e.g. `[CAVEMAN]` or `[ULTRACAVE]`, and `[caveman off]` when inactive — hidden if caveman isn't set up |
 | 🧠 **Context bar** | Remaining context window space, with token count |
 | ⚠️ **Compact warning** | Appears when context is at least 50% full (configurable), shortly before auto-compact |
 | 📅 **Weekly bar** | Appears only when your 7-day usage reaches 80% (configurable) |
@@ -88,6 +88,7 @@ Claude Code supports a custom `statusLine` command in `~/.claude/settings.json`.
 This project provides:
 
 - **`statusline-wrapper.ps1`** — A self-contained PowerShell script that reads the JSON, formats your configured layout into colored lines, and prints them to stdout. No external dependencies — pure PowerShell 5.1.
+- **`caveman-track.cjs`** — Optional hook that records the caveman mode, added only if you use the caveman skill.
 - **`statusline-config.json`** — Your saved preferences (which indicators to show, their order, layout, bar width, thresholds, auto-compact). Generated during install.
 
 The installer backs up `~/.claude/settings.json`, then patches it to register the wrapper and set auto-compact:
@@ -173,7 +174,12 @@ If you use [caveman](https://github.com/JuliusBrussee/caveman), its active mode 
 | `[CAVEMAN:LITE]` `[CAVEMAN:FULL]` `[CAVEMAN:ULTRA]` … | The active level, with older caveman versions |
 | `[caveman off]` | Caveman is installed but inactive in this session |
 
-It reads the mode files written by caveman's **hooks** (`~/.claude/.caveman-sessions/` and `~/.claude/.caveman-active`). If you only installed the caveman *skill*, those files don't exist and no badge appears.
+It works with either caveman setup:
+
+- **Skill only** (`npx skills add JuliusBrussee/caveman -g`): the installer detects `~/.claude/skills/caveman` and adds a small `UserPromptSubmit` hook, `caveman-track.cjs`, that notes the mode when you type `/caveman`, `/ultracave`, `/megacave`, `stop caveman` or `normal mode`. It doesn't store your prompts or activate caveman. Other phrasings may not be recognized.
+- **Caveman's plugin or hooks**: they already record the mode, so nothing is added.
+
+Installed caveman after the status bar? Re-run the setup and choose **[1] Install**. The skill-only setup needs the Node.js wizard; the PowerShell fallback menu doesn't add the hook. Uninstalling the status bar removes the hook.
 
 If caveman's own status line is already configured, the installer asks before replacing it.
 

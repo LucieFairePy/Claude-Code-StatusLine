@@ -33,6 +33,22 @@ function Set-AutoCompact($settings, [bool]$enabled) {
     }
 }
 
+# Removes the caveman tracking hook that the Node wizard adds
+function Remove-TrackerHook($settings) {
+    if (-not $settings.hooks) { return }
+    foreach ($event in @($settings.hooks.PSObject.Properties.Name)) {
+        $groups = @($settings.hooks.$event)
+        if (-not ($groups | Where-Object { $_.hooks | Where-Object { $_.command -like "*caveman-track.cjs*" } })) { continue }
+        foreach ($g in $groups) {
+            $g.hooks = @($g.hooks | Where-Object { $_.command -notlike "*caveman-track.cjs*" })
+        }
+        $kept = @($groups | Where-Object { $_.hooks.Count -gt 0 })
+        if ($kept.Count -gt 0) { $settings.hooks.$event = $kept }
+        else { $settings.hooks.PSObject.Properties.Remove($event) }
+    }
+    if (@($settings.hooks.PSObject.Properties).Count -eq 0) { $settings.PSObject.Properties.Remove("hooks") }
+}
+
 # --- CONSOLE HELPERS ----------------------------------------------------------
 
 function Write-Step($msg) { Write-Host "  >> $msg" -ForegroundColor Cyan }
@@ -579,11 +595,12 @@ function Invoke-Uninstall {
             $cfg = $null
             try { $cfg = Get-Content $CFG_FILE -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
             if ($cfg.autoCompact) { Set-AutoCompact $s $false }
+            Remove-TrackerHook $s
             [System.IO.File]::WriteAllBytes($SETTINGS, [System.Text.Encoding]::UTF8.GetBytes(($s | ConvertTo-Json -Depth 10)))
             Write-Ok "Removed statusLine."
         } catch { Write-Warn "Could not patch settings.json." }
     }
-    foreach ($f in @("statusline-wrapper.ps1","statusline-command.sh","statusline-config.json")) {
+    foreach ($f in @("statusline-wrapper.ps1","statusline-command.sh","statusline-config.json","caveman-track.cjs")) {
         $p = Join-Path $CLAUDE_DIR $f
         if (Test-Path $p) { Remove-Item $p -Force; Write-Ok "Deleted: $f" }
     }
@@ -601,7 +618,7 @@ if ($setupJs -eq "" -or -not (Test-Path $setupJs)) {
     if (-not (Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null }
     $base = "https://raw.githubusercontent.com/LucieFairePy/Claude-Code-StatusLine/main"
     $dlOk = $true
-    foreach ($fname in @("setup.js", "statusline-wrapper.ps1", "package.json")) {
+    foreach ($fname in @("setup.js", "statusline-wrapper.ps1", "caveman-track.cjs", "package.json")) {
         try {
             (New-Object System.Net.WebClient).DownloadFile("$base/$fname", (Join-Path $tmpDir $fname))
         } catch { $dlOk = $false; break }

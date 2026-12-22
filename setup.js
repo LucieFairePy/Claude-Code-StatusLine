@@ -31,6 +31,9 @@ const CFG_FILE      = path.join(CLAUDE_DIR, 'statusline-config.json');
 const SETTINGS_FILE = path.join(CLAUDE_DIR, 'settings.json');
 const PS1_DEST      = path.join(CLAUDE_DIR, 'statusline-wrapper.ps1');
 const PS1_SRC       = path.join(__dirname, 'statusline-wrapper.ps1');
+const TRACK_DEST    = path.join(CLAUDE_DIR, 'caveman-track.cjs');
+const TRACK_SRC     = path.join(__dirname, 'caveman-track.cjs');
+const MODES_DIR     = path.join(CLAUDE_DIR, '.caveman-sessions');
 
 // ── ANSI ───────────────────────────────────────────────────────────────────
 
@@ -86,6 +89,48 @@ function applyAutoCompact(settings, enabled) {
   } else if (String(current) === AUTOCOMPACT_PCT) {
     delete settings.env[AUTOCOMPACT_VAR];
     if (Object.keys(settings.env).length === 0) delete settings.env;
+  }
+}
+
+// ── Caveman mode tracking ──────────────────────────────────────────────────
+
+const hasCavemanSkill = () => fs.existsSync(path.join(CLAUDE_DIR, 'skills', 'caveman', 'SKILL.md'));
+
+// Caveman's own hooks or plugin already record the mode
+function hasCavemanHooks(settings) {
+  return /caveman-(activate|mode-tracker)/.test(JSON.stringify(settings.hooks || {})) ||
+    Object.entries(settings.enabledPlugins || {}).some(([k, on]) => on && k.startsWith('caveman@'));
+}
+
+const isTracker = h => String(h.command || '').includes('caveman-track.cjs');
+
+function addTrackerHook(settings) {
+  settings.hooks = settings.hooks || {};
+  const groups = settings.hooks.UserPromptSubmit = settings.hooks.UserPromptSubmit || [];
+  if (groups.some(g => (g.hooks || []).some(isTracker))) return;
+  groups.push({ hooks: [{ type: 'command', command: `node "${TRACK_DEST}"`, timeout: 10 }] });
+}
+
+function removeTrackerHook(settings) {
+  for (const [event, groups] of Object.entries(settings.hooks || {})) {
+    if (!groups.some(g => (g.hooks || []).some(isTracker))) continue;
+    const kept = groups
+      .map(g => ({ ...g, hooks: (g.hooks || []).filter(h => !isTracker(h)) }))
+      .filter(g => g.hooks.length > 0);
+    if (kept.length > 0) settings.hooks[event] = kept;
+    else delete settings.hooks[event];
+  }
+  if (settings.hooks && Object.keys(settings.hooks).length === 0) delete settings.hooks;
+}
+
+function setupCavemanTracking(settings, enabled) {
+  if (enabled && hasCavemanSkill() && !hasCavemanHooks(settings)) {
+    fs.copyFileSync(TRACK_SRC, TRACK_DEST);
+    fs.mkdirSync(MODES_DIR, { recursive: true });
+    addTrackerHook(settings);
+    ok('Caveman skill found: mode tracking enabled for the badge.');
+  } else {
+    removeTrackerHook(settings);
   }
 }
 
@@ -596,6 +641,8 @@ async function install(opts) {
 
   settingsObj.statusLine = cmdValue;
   applyAutoCompact(settingsObj, opts.autoCompact);
+  try { setupCavemanTracking(settingsObj, opts.showCaveman); }
+  catch (e) { warn(`Caveman tracking: ${e.message}`); }
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settingsObj, null, 2), 'utf8');
   ok('settings.json updated.');
 
@@ -645,6 +692,11 @@ async function uninstall() {
       const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
       delete s.statusLine;
       if ((loadExisting() || {}).autoCompact) applyAutoCompact(s, false);
+      removeTrackerHook(s);
+      // The mode files are ours only when our tracker wrote them
+      if (fs.existsSync(TRACK_DEST) && !hasCavemanHooks(s)) {
+        fs.rmSync(MODES_DIR, { recursive: true, force: true });
+      }
       fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2), 'utf8');
       ok('Removed statusLine from settings.json.');
     } catch { warn('Could not patch settings.json.'); }
@@ -652,7 +704,7 @@ async function uninstall() {
     warn('settings.json not found.');
   }
 
-  for (const f of [PS1_DEST, CFG_FILE, path.join(CLAUDE_DIR, 'statusline-command.sh')]) {
+  for (const f of [PS1_DEST, CFG_FILE, TRACK_DEST, path.join(CLAUDE_DIR, 'statusline-command.sh')]) {
     if (fs.existsSync(f)) { fs.unlinkSync(f); ok(`Deleted: ${path.basename(f)}`); }
   }
 
