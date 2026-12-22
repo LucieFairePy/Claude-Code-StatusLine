@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 
 param([string]$Action = "")
 
@@ -33,7 +33,7 @@ function Set-AutoCompact($settings, [bool]$enabled) {
     }
 }
 
-# ─── CONSOLE HELPERS ──────────────────────────────────────────────────────────
+# --- CONSOLE HELPERS ----------------------------------------------------------
 
 function Write-Step($msg) { Write-Host "  >> $msg" -ForegroundColor Cyan }
 function Write-Ok($msg)   { Write-Host "  OK $msg" -ForegroundColor Green }
@@ -53,7 +53,7 @@ function Write-Banner($title) {
     Write-Host ("  +" + ("-" * $inner) + "+") -ForegroundColor DarkCyan
 }
 
-# ─── NODE.JS VERSION CHECK & INSTALL ─────────────────────────────────────────
+# --- NODE.JS VERSION CHECK & INSTALL -----------------------------------------
 
 $MIN_NODE = 18
 
@@ -84,7 +84,7 @@ function Ensure-Node {
     Write-Host ""
 
     if ($ver -ge 0) {
-        Write-Warn "Node.js v$ver found — v$MIN_NODE+ required."
+        Write-Warn "Node.js v$ver found -- v$MIN_NODE+ required."
     } else {
         Write-Warn "Node.js not found."
     }
@@ -93,7 +93,7 @@ function Ensure-Node {
     Write-Host "  Attempting automatic installation..." -ForegroundColor DarkGray
     Write-Host ""
 
-    # ── Try winget (Windows 10 1709+ built-in) ───────────────────────────────
+    # -- Try winget (Windows 10 1709+ built-in) -------------------------------
     $winget = Get-Command winget -ErrorAction SilentlyContinue
     if ($winget) {
         Write-Step "Installing via winget (OpenJS.NodeJS.LTS)..."
@@ -104,7 +104,7 @@ function Ensure-Node {
         Write-Warn "winget install did not produce a usable node."
     }
 
-    # ── Try Chocolatey ──────────────────────────────────────────────────────
+    # -- Try Chocolatey ------------------------------------------------------
     $choco = Get-Command choco -ErrorAction SilentlyContinue
     if ($choco) {
         Write-Step "Installing via Chocolatey (nodejs-lts)..."
@@ -115,7 +115,7 @@ function Ensure-Node {
         Write-Warn "Chocolatey install did not produce a usable node."
     }
 
-    # ── Manual fallback ─────────────────────────────────────────────────────
+    # -- Manual fallback -----------------------------------------------------
     Write-Host ""
     Write-Host ("  " + ("-" * 56)) -ForegroundColor DarkGray
     Write-Host "  Auto-install failed. Please install Node.js manually:" -ForegroundColor Yellow
@@ -130,7 +130,7 @@ function Ensure-Node {
     return $false
 }
 
-# ─── PS TOGGLE MENU (fallback) ────────────────────────────────────────────────
+# --- PS TOGGLE MENU (fallback) ------------------------------------------------
 
 function Toggle-Label($val) { if ($val) { "[ON ]" } else { "[OFF]" } }
 function Toggle-Color($val) { if ($val) { "Green" } else { "DarkGray" } }
@@ -252,12 +252,12 @@ function Draw-Preview($opts) {
             $anyDisplayed = $true
         }
     }
-    if (-not $anyDisplayed) { Write-Host "  |  (nothing to display — all OFF)" -ForegroundColor DarkGray }
+    if (-not $anyDisplayed) { Write-Host "  |  (nothing to display -- all OFF)" -ForegroundColor DarkGray }
     Write-Host ("  +" + ("-" * 58) + "+") -ForegroundColor DarkGray
     Write-Host ""
 }
 
-# ─── LAYOUT MENU (PS fallback) ────────────────────────────────────────────────
+# --- LAYOUT MENU (PS fallback) ------------------------------------------------
 
 function Show-LayoutMenu($opts) {
     $LABELS = @{
@@ -278,9 +278,9 @@ function Show-LayoutMenu($opts) {
         return
     }
 
-    # ── Choose number of lines ──────────────────────────────────────────────
+    # -- Choose number of lines ----------------------------------------------
     $maxL = [Math]::Min(3, $enabled.Count)
-    Clear-Screen; Write-Host ""; Write-Banner "LAYOUT  —  Number of lines"; Write-Host ""
+    Clear-Screen; Write-Host ""; Write-Banner "LAYOUT  --  Number of lines"; Write-Host ""
     Write-Host "  Enabled features: $($enabled.Count)" -ForegroundColor DarkGray
     Write-Host ""
     for ($n = 1; $n -le $maxL; $n++) {
@@ -295,7 +295,7 @@ function Show-LayoutMenu($opts) {
     $numLines = 0
     if (-not ([int]::TryParse($c, [ref]$numLines) -and $numLines -ge 1 -and $numLines -le $maxL)) { return }
 
-    # ── Build layout line by line ───────────────────────────────────────────
+    # -- Build layout line by line -------------------------------------------
     $layout    = @()
     $remaining = [System.Collections.ArrayList]@($enabled)
 
@@ -304,7 +304,7 @@ function Show-LayoutMenu($opts) {
         $isLast = ($i -eq $numLines - 1)
 
         if ($isLast) {
-            # Last line gets remaining features — let user order them
+            # Last line gets remaining features -- let user order them
             if ($remaining.Count -le 1) {
                 $layout += , @($remaining)
             } else {
@@ -312,12 +312,12 @@ function Show-LayoutMenu($opts) {
                 $toOrder   = [System.Collections.ArrayList]@($remaining)
                 while ($toOrder.Count -gt 0) {
                     if ($toOrder.Count -eq 1) { [void]$ordered.Add($toOrder[0]); break }
-                    Clear-Screen; Write-Host ""; Write-Banner "LINE $($i+1) of $numLines  —  order"; Write-Host ""
+                    Clear-Screen; Write-Host ""; Write-Banner "LINE $($i+1) of $numLines  --  order"; Write-Host ""
                     if ($ordered.Count -gt 0) {
-                        Write-Host ("  So far: " + (($ordered | ForEach-Object { $LABELS[$_] }) -join " → ")) -ForegroundColor Green
+                        Write-Host ("  So far: " + (($ordered | ForEach-Object { $LABELS[$_] }) -join " -> ")) -ForegroundColor Green
                         Write-Host ""
                     }
-                    Write-Host "  Position $($ordered.Count + 1) — pick next:" -ForegroundColor DarkGray
+                    Write-Host "  Position $($ordered.Count + 1) -- pick next:" -ForegroundColor DarkGray
                     $toArr = @($toOrder)
                     for ($j = 0; $j -lt $toArr.Count; $j++) {
                         Write-Host "  [$($j+1)]  $($LABELS[$toArr[$j]])" -ForegroundColor Cyan
@@ -347,7 +347,7 @@ function Show-LayoutMenu($opts) {
             Clear-Screen; Write-Host ""; Write-Banner "LINE $($i+1) of $numLines"; Write-Host ""
 
             if ($lineFeats.Count -gt 0) {
-                Write-Host ("  Current: " + (($lineFeats | ForEach-Object { $LABELS[$_] }) -join " → ")) -ForegroundColor Green
+                Write-Host ("  Current: " + (($lineFeats | ForEach-Object { $LABELS[$_] }) -join " -> ")) -ForegroundColor Green
                 Write-Host ""
             }
 
@@ -357,7 +357,7 @@ function Show-LayoutMenu($opts) {
             }
             Write-Host ""
             if ($lineFeats.Count -ge 1) {
-                Write-Host "  [D]  Done — confirm line $($i+1)" -ForegroundColor Yellow
+                Write-Host "  [D]  Done -- confirm line $($i+1)" -ForegroundColor Yellow
             }
             Write-Host "  [Q]  Cancel layout" -ForegroundColor DarkGray
             Write-Host ""
@@ -470,7 +470,7 @@ function Show-CustomizeMenu {
     }
 }
 
-# ─── INSTALL (PS fallback) ────────────────────────────────────────────────────
+# --- INSTALL (PS fallback) ----------------------------------------------------
 
 function Invoke-Install {
     $claudeProcs = @(Get-Process -Name "claude","claude-code","Claude" -ErrorAction SilentlyContinue) | Where-Object { $_ }
@@ -519,7 +519,7 @@ function Invoke-Install {
             Write-Fail "Download failed: $_"
         }
     }
-    try { Unblock-File $PS1_DEST -ErrorAction Stop; Write-Ok "Unblocked." } catch { Write-Warn "Unblock failed — proceeding." }
+    try { Unblock-File $PS1_DEST -ErrorAction Stop; Write-Ok "Unblocked." } catch { Write-Warn "Unblock failed -- proceeding." }
     Write-Line
 
     Write-Step "Saving config"
@@ -558,7 +558,7 @@ function Invoke-Install {
     Write-Step "Test"
     $r = & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $PS1_DEST -Test 2>$null
     if ($r) { Write-Ok "Output:"; $r | ForEach-Object { Write-Host "    $_" } }
-    else    { Write-Warn "No output — check wrapper manually." }
+    else    { Write-Warn "No output -- check wrapper manually." }
     Write-Line
 
     Write-Host ""; Write-Banner "ALL DONE"; Write-Host ""
@@ -566,7 +566,7 @@ function Invoke-Install {
     Write-Host ""
 }
 
-# ─── UNINSTALL ────────────────────────────────────────────────────────────────
+# --- UNINSTALL ----------------------------------------------------------------
 
 function Invoke-Uninstall {
     Clear-Screen; Write-Host ""; Write-Banner "UNINSTALLING"; Write-Host ""
@@ -591,7 +591,7 @@ function Invoke-Uninstall {
     Write-Host "  Restart Claude Code to complete removal." -ForegroundColor Green; Write-Host ""
 }
 
-# ─── MAIN ─────────────────────────────────────────────────────────────────────
+# --- MAIN ---------------------------------------------------------------------
 
 $setupJs = if ($PSScriptRoot -and $PSScriptRoot -ne "") { Join-Path $PSScriptRoot "setup.js" } else { "" }
 
