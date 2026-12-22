@@ -124,6 +124,7 @@ function Draw-Menu($opts) {
     Write-Host ("    [1]  " + (Toggle-Label $opts.showModel)     + "   Model name")          -ForegroundColor (Toggle-Color $opts.showModel)
     Write-Host ("    [2]  " + (Toggle-Label $opts.showSession)   + "   Session usage (5h)")   -ForegroundColor (Toggle-Color $opts.showSession)
     Write-Host ("    [3]  " + (Toggle-Label $opts.showCountdown) + "   Reset countdown")      -ForegroundColor (Toggle-Color $opts.showCountdown)
+    Write-Host ("    [C]  " + (Toggle-Label $opts.showCaveman)   + "   Caveman mode (if active)") -ForegroundColor (Toggle-Color $opts.showCaveman)
     Write-Host ""
     Write-Host "  LINE 2  (bottom row)" -ForegroundColor DarkGray
     Write-Line
@@ -200,6 +201,7 @@ function Draw-Preview($opts) {
         'showModel'     = "${ROBOT} ${CYN}${BOLD}Claude Sonnet 4.6${R}"
         'showSession'   = "${BOLT} $(PCol 60)$(PBar 60 $w) 60%${R}"
         'showCountdown' = "${TIMER} ${DIM}reset 2h 0m${R}"
+        'showCaveman'   = "${ESC}[38;5;172m[CAVEMAN]${R}"
         'showContext'   = "${BRAIN} $(PCol 18)$(PBar 18 $w) 18%${R} ${DIM}(36k)${R}"
         'showCompact'   = $compactSeg
         'showWeekly'    = $weeklySeg
@@ -208,7 +210,7 @@ function Draw-Preview($opts) {
     $layout = $opts.layout
     if (-not $layout -or ($layout -is [array] -and $layout.Count -eq 0)) {
         $layout = @(
-            @('showModel', 'showSession', 'showCountdown'),
+            @('showModel', 'showSession', 'showCountdown', 'showCaveman'),
             @('showContext', 'showCompact', 'showWeekly')
         )
     }
@@ -235,11 +237,12 @@ function Show-LayoutMenu($opts) {
         'showModel'     = 'Model'
         'showSession'   = 'Session'
         'showCountdown' = 'Countdown'
+        'showCaveman'   = 'Caveman'
         'showContext'   = 'Context'
         'showCompact'   = 'Compact'
         'showWeekly'    = 'Weekly'
     }
-    $ALL_KEYS = @('showModel','showSession','showCountdown','showContext','showCompact','showWeekly')
+    $ALL_KEYS = @('showModel','showSession','showCountdown','showCaveman','showContext','showCompact','showWeekly')
     $enabled  = @($ALL_KEYS | Where-Object { $opts.$_ })
 
     if ($enabled.Count -eq 0) {
@@ -352,12 +355,12 @@ function Show-LayoutMenu($opts) {
 }
 
 function Build-DefaultLayout($opts) {
-    $allKeys = @('showModel','showSession','showCountdown','showContext','showCompact','showWeekly')
+    $allKeys = @('showModel','showSession','showCountdown','showCaveman','showContext','showCompact','showWeekly')
     $enabled = @($allKeys | Where-Object { $opts.$_ })
     if ($enabled.Count -eq 0) { return @() }
-    if ($enabled.Count -le 3) { return @(, @($enabled)) }
+    if ($enabled.Count -le 3) { return , @(, $enabled) }
     $half = [Math]::Ceiling($enabled.Count / 2)
-    return @(, @($enabled[0..($half-1)]), @($enabled[$half..($enabled.Count-1)]))
+    return @($enabled[0..($half-1)]), @($enabled[$half..($enabled.Count-1)])
 }
 
 function Show-CustomizeMenu {
@@ -367,6 +370,7 @@ function Show-CustomizeMenu {
 
     $opts = [PSCustomObject]@{
         showModel = $true; showSession = $true; showCountdown = $true
+        showCaveman = $true
         showContext = $true; showCompact = $true; showWeekly = $true
         weeklyThreshold = 80; compactThreshold = 80; barWidth = 8
         layout = $null
@@ -375,12 +379,17 @@ function Show-CustomizeMenu {
     if (Test-Path $CFG_FILE) {
         try {
             $ex = Get-Content $CFG_FILE -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($p in @('showModel','showSession','showCountdown','showContext','showCompact','showWeekly','weeklyThreshold','compactThreshold','barWidth')) {
+            foreach ($p in @('showModel','showSession','showCountdown','showCaveman','showContext','showCompact','showWeekly','weeklyThreshold','compactThreshold','barWidth')) {
                 if ($ex.PSObject.Properties.Name -contains $p) { $opts.$p = $ex.$p }
             }
             # Load layout: convert JSON arrays back to PS arrays
             if ($ex.PSObject.Properties.Name -contains 'layout' -and $ex.layout) {
                 $opts.layout = @($ex.layout | ForEach-Object { , @($_ | ForEach-Object { "$_" }) })
+                # Layout saved before showCaveman existed: add it to the last line
+                if ($opts.showCaveman -and $opts.layout.Count -gt 0 -and
+                    -not ($opts.layout | Where-Object { $_ -contains 'showCaveman' })) {
+                    $opts.layout[-1] = @($opts.layout[-1]) + 'showCaveman'
+                }
             }
         } catch {}
     }
@@ -397,6 +406,7 @@ function Show-CustomizeMenu {
             "1" { $opts.showModel     = -not $opts.showModel;     $opts.layout = Build-DefaultLayout $opts }
             "2" { $opts.showSession   = -not $opts.showSession;   $opts.layout = Build-DefaultLayout $opts }
             "3" { $opts.showCountdown = -not $opts.showCountdown; $opts.layout = Build-DefaultLayout $opts }
+            "C" { $opts.showCaveman   = -not $opts.showCaveman;   $opts.layout = Build-DefaultLayout $opts }
             "4" { $opts.showContext   = -not $opts.showContext;    $opts.layout = Build-DefaultLayout $opts }
             "5" { $opts.showCompact   = -not $opts.showCompact;   $opts.layout = Build-DefaultLayout $opts }
             "6" { $opts.showWeekly    = -not $opts.showWeekly;    $opts.layout = Build-DefaultLayout $opts }
@@ -497,6 +507,13 @@ function Invoke-Install {
         $bk = "$SETTINGS.backup_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
         Copy-Item $SETTINGS $bk; Write-Ok "Backup: $(Split-Path -Leaf $bk)"
         try { $settingsObj = [System.IO.File]::ReadAllText($SETTINGS, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } catch {}
+    }
+    $currentCmd = [string]$settingsObj.statusLine.command
+    if ($currentCmd -and $currentCmd -notlike "*statusline-wrapper.ps1*") {
+        Write-Warn "statusLine already set by another tool:"
+        Write-Host "    $currentCmd" -ForegroundColor DarkGray
+        $ow = (Read-Host "  Overwrite? [Y/N]").Trim().ToUpper()
+        if ($ow -ne "Y") { Write-Warn "Skipped. Edit settings.json manually."; return }
     }
     if ($settingsObj.PSObject.Properties.Name -contains "statusLine") {
         $settingsObj.statusLine = $cmdValue

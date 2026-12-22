@@ -43,12 +43,14 @@ const GRN  = '\x1b[32m';
 const RED  = '\x1b[31m';
 const MAG  = '\x1b[35m';
 const DCYN = '\x1b[96m';
+const ORG  = '\x1b[38;5;172m';
 
 // ── Emoji ──────────────────────────────────────────────────────────────────
 
 const E = {
   robot: '\u{1F916}', bolt: '\u{26A1}',  timer: '\u{23F3}',
   brain: '\u{1F9E0}', warn: '\u{26A0}',  cal:   '\u{1F4C5}',
+  rock:  '\u{1FAA8}',
 };
 
 // ── Features definition ────────────────────────────────────────────────────
@@ -57,13 +59,14 @@ const FEATURES = [
   { key: 'showModel',     icon: E.robot, label: 'Model name',             short: 'Model'     },
   { key: 'showSession',   icon: E.bolt,  label: 'Session usage  (5h)',     short: 'Session'   },
   { key: 'showCountdown', icon: E.timer, label: 'Reset countdown',         short: 'Countdown' },
+  { key: 'showCaveman',   icon: E.rock,  label: 'Caveman mode  (if active)', short: 'Caveman'  },
   { key: 'showContext',   icon: E.brain, label: 'Context window',          short: 'Context'   },
   { key: 'showCompact',   icon: E.warn,  label: 'Compact warning',         short: 'Compact'   },
   { key: 'showWeekly',    icon: E.cal,   label: 'Weekly usage',            short: 'Weekly'    },
 ];
 
 const DEFAULT_LAYOUT = [
-  ['showModel', 'showSession', 'showCountdown'],
+  ['showModel', 'showSession', 'showCountdown', 'showCaveman'],
   ['showContext', 'showCompact', 'showWeekly'],
 ];
 
@@ -107,6 +110,9 @@ function buildSeg(key, w, threshold) {
 
     case 'showCountdown':
       return `${E.timer} ${DIM}reset ${SAMPLE.countdown}${R}`;
+
+    case 'showCaveman':
+      return `${ORG}[CAVEMAN]${R}`;
 
     case 'showContext':
       return `${E.brain} ${barColor(SAMPLE.ctxLeft)}${makeBar(SAMPLE.ctxLeft, w)} ${SAMPLE.ctxLeft}%${R} ${DIM}(${fmtRemain(SAMPLE.ctxRemain)})${R}`;
@@ -214,6 +220,7 @@ async function runWizard() {
     showModel:        ex(existing, 'showModel',        true),
     showSession:      ex(existing, 'showSession',      true),
     showCountdown:    ex(existing, 'showCountdown',    true),
+    showCaveman:      ex(existing, 'showCaveman',      true),
     showContext:      ex(existing, 'showContext',       true),
     showCompact:      ex(existing, 'showCompact',       true),
     showWeekly:       ex(existing, 'showWeekly',        true),
@@ -246,6 +253,12 @@ async function runWizard() {
     .map(line => line.filter(k => opts[k]))
     .filter(line => line.length > 0);
   if (opts.layout.length === 0) opts.layout = DEFAULT_LAYOUT.map(l => l.filter(k => opts[k])).filter(l => l.length > 0);
+
+  // Enabled features missing from a saved layout (e.g. added in a newer version)
+  const missing = FEATURES.map(f => f.key).filter(k => opts[k] && !opts.layout.flat().includes(k));
+  if (missing.length > 0 && opts.layout.length > 0) {
+    opts.layout[opts.layout.length - 1].push(...missing);
+  }
 
   // ── Step 2: Weekly threshold ──────────────────────────────────────────────
 

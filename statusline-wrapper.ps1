@@ -14,6 +14,7 @@ $CYAN   = "${ESC}[36m"
 $YELLOW = "${ESC}[33m"
 $GREEN  = "${ESC}[32m"
 $RED    = "${ESC}[31m"
+$ORANGE = "${ESC}[38;5;172m"
 $SEP    = "${DIM}|${RESET}"
 
 $E_ROBOT = [char]::ConvertFromUtf32(0x1F916)
@@ -43,6 +44,7 @@ function Cfg-Int($key, $default) {
 $showModel        = Cfg-Bool 'showModel'        $true
 $showSession      = Cfg-Bool 'showSession'      $true
 $showCountdown    = Cfg-Bool 'showCountdown'    $true
+$showCaveman      = Cfg-Bool 'showCaveman'      $true
 $showContext      = Cfg-Bool 'showContext'      $true
 $showCompact      = Cfg-Bool 'showCompact'      $true
 $showWeekly       = Cfg-Bool 'showWeekly'       $true
@@ -51,7 +53,7 @@ $compactThreshold = Cfg-Int  'compactThreshold' 80
 $barWidth         = Cfg-Int  'barWidth'         8
 
 # Layout: array of arrays of feature keys, defines lines and order
-# Default: line1 = model+session+countdown, line2 = context+compact+weekly
+# Default: line1 = model+session+countdown+caveman, line2 = context+compact+weekly
 $layout = $null
 if ($cfg -and $cfg.PSObject.Properties.Name -contains 'layout') {
     try {
@@ -65,7 +67,7 @@ if ($cfg -and $cfg.PSObject.Properties.Name -contains 'layout') {
 }
 if (-not $layout) {
     $layout = @(
-        @('showModel','showSession','showCountdown'),
+        @('showModel','showSession','showCountdown','showCaveman'),
         @('showContext','showCompact','showWeekly')
     )
 }
@@ -171,6 +173,38 @@ if ($null -ne $ctxSize -and $null -ne $ctxUsed) {
     }
 }
 
+# ── Caveman mode ──────────────────────────────────────────────────────────────
+# Reads the mode written by the caveman hooks (github.com/JuliusBrussee/caveman):
+# the per-session file first, then the machine-wide flag. The content is only used
+# as a lookup key, so nothing from the file is ever printed to the terminal.
+
+function Get-CavemanBadge($sessionId) {
+    $dir  = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME ".claude" }
+    $flag = Join-Path $dir ".caveman-active"
+    if ("$sessionId" -match '^[A-Za-z0-9_-]{1,128}$') {
+        $sessionFlag = Join-Path (Join-Path $dir ".caveman-sessions") "$sessionId.mode"
+        if (Test-Path -LiteralPath $sessionFlag) { $flag = $sessionFlag }
+    }
+    if (-not (Test-Path -LiteralPath $flag -PathType Leaf)) { return $null }
+
+    try {
+        $item = Get-Item -LiteralPath $flag -Force -ErrorAction Stop
+        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return $null }
+        if ($item.Length -gt 64) { return $null }
+        $mode = ([string](Get-Content -LiteralPath $flag -TotalCount 1 -ErrorAction Stop)).Trim()
+    } catch { return $null }
+
+    # Unknown modes and "off" have no entry, so they render nothing.
+    $badges = @{
+        'caveman'   = 'CAVEMAN';   'lite'  = 'CAVEMAN'; 'full' = 'CAVEMAN'
+        'ultracave' = 'ULTRACAVE'; 'ultra' = 'ULTRACAVE'
+        'megacave'  = 'MEGACAVE';  'wenyan' = 'MEGACAVE'; 'wenyan-lite' = 'MEGACAVE'
+        'wenyan-full' = 'MEGACAVE'; 'wenyan-ultra' = 'MEGACAVE'
+        'commit' = 'CAVEMAN:COMMIT'; 'review' = 'CAVEMAN:REVIEW'; 'compress' = 'CAVEMAN:COMPRESS'
+    }
+    return $badges[$mode]
+}
+
 # ── Segment builder ───────────────────────────────────────────────────────────
 
 function Build-Segment($key) {
@@ -191,6 +225,12 @@ function Build-Segment($key) {
             if (-not $showCountdown -or -not $countdown) { return $null }
             if ($countdown -eq "now!") { return "${E_TIMER} ${RED}${BOLD}reset now!${RESET}" }
             return "${E_TIMER} ${DIM}reset ${countdown}${RESET}"
+        }
+        'showCaveman' {
+            if (-not $showCaveman) { return $null }
+            $badge = Get-CavemanBadge $data.session_id
+            if ($badge) { return "${ORANGE}[${badge}]${RESET}" }
+            return $null
         }
         'showContext' {
             if (-not $showContext) { return $null }

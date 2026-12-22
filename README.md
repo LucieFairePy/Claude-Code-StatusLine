@@ -24,6 +24,7 @@ The bar updates live with every message you send. When limits get critical:
 | 🤖 **Model** | The Claude model currently active in your session |
 | ⚡ **Session bar** | Remaining capacity in your 5-hour usage window |
 | ⏳ **Reset countdown** | Time until your 5-hour window resets |
+| 🪨 **Caveman badge** | Active [caveman](https://github.com/JuliusBrussee/caveman) mode, e.g. `[CAVEMAN]` — hidden when caveman is off or not installed |
 | 🧠 **Context bar** | Remaining context window space, with token count |
 | ⚠️ **Compact warning** | Appears when context is >80% full |
 | 📅 **Weekly bar** | Appears only when your 7-day usage is >80% |
@@ -135,13 +136,23 @@ Choose between 6, 8, 10, or 12 character wide progress bars.
 
 When Node.js is not available, a keyboard-driven menu is shown instead. Features are the same:
 
-- **[1]–[6]** toggle individual indicators
+- **[1]–[6]** and **[C]** toggle individual indicators
 - **[7] / [8]** cycle visibility thresholds for Weekly and Compact
 - **[9]** cycle bar width
 - **[L]** open the layout menu — choose number of lines, then pick features in display order for each line
 - **[N]** preview and apply
 
 Your choices are saved to `~/.claude/statusline-config.json` and pre-filled next time you reconfigure.
+
+---
+
+## Caveman integration
+
+If you use [caveman](https://github.com/JuliusBrussee/caveman), its active mode can be shown in this status bar, so you don't have to choose between the two status lines. The badge is on by default and can be turned off in the setup.
+
+It reads the mode files written by caveman's **hooks** (`~/.claude/.caveman-sessions/` and `~/.claude/.caveman-active`). If you only installed the caveman *skill*, those files don't exist and no badge appears.
+
+If caveman's own status line is already configured, the installer asks before replacing it.
 
 ---
 
