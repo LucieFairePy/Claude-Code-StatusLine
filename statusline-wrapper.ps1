@@ -177,6 +177,7 @@ if ($null -ne $ctxSize -and $null -ne $ctxUsed) {
 # Reads the mode written by the caveman hooks (github.com/JuliusBrussee/caveman):
 # the per-session file first, then the machine-wide flag. The content is only used
 # as a lookup key, so nothing from the file is ever printed to the terminal.
+# Returns 'off' when the hooks are in use but caveman is inactive, $null when absent.
 
 function Get-CavemanBadge($sessionId) {
     $dir  = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME ".claude" }
@@ -185,7 +186,10 @@ function Get-CavemanBadge($sessionId) {
         $sessionFlag = Join-Path (Join-Path $dir ".caveman-sessions") "$sessionId.mode"
         if (Test-Path -LiteralPath $sessionFlag) { $flag = $sessionFlag }
     }
-    if (-not (Test-Path -LiteralPath $flag -PathType Leaf)) { return $null }
+    if (-not (Test-Path -LiteralPath $flag -PathType Leaf)) {
+        if (Test-Path -LiteralPath (Join-Path $dir ".caveman-sessions") -PathType Container) { return 'off' }
+        return $null
+    }
 
     try {
         $item = Get-Item -LiteralPath $flag -Force -ErrorAction Stop
@@ -194,12 +198,14 @@ function Get-CavemanBadge($sessionId) {
         $mode = ([string](Get-Content -LiteralPath $flag -TotalCount 1 -ErrorAction Stop)).Trim()
     } catch { return $null }
 
-    # Unknown modes and "off" have no entry, so they render nothing.
+    # Unknown modes have no entry, so they render nothing.
     $badges = @{
-        'caveman'   = 'CAVEMAN';   'lite'  = 'CAVEMAN'; 'full' = 'CAVEMAN'
-        'ultracave' = 'ULTRACAVE'; 'ultra' = 'ULTRACAVE'
-        'megacave'  = 'MEGACAVE';  'wenyan' = 'MEGACAVE'; 'wenyan-lite' = 'MEGACAVE'
-        'wenyan-full' = 'MEGACAVE'; 'wenyan-ultra' = 'MEGACAVE'
+        'off' = 'off'
+        'caveman' = 'CAVEMAN'; 'ultracave' = 'ULTRACAVE'; 'megacave' = 'MEGACAVE'
+        # Intensity levels of older caveman versions
+        'lite' = 'CAVEMAN:LITE'; 'full' = 'CAVEMAN:FULL'; 'ultra' = 'CAVEMAN:ULTRA'
+        'wenyan' = 'CAVEMAN:WENYAN'; 'wenyan-lite' = 'CAVEMAN:WENYAN-LITE'
+        'wenyan-full' = 'CAVEMAN:WENYAN-FULL'; 'wenyan-ultra' = 'CAVEMAN:WENYAN-ULTRA'
         'commit' = 'CAVEMAN:COMMIT'; 'review' = 'CAVEMAN:REVIEW'; 'compress' = 'CAVEMAN:COMPRESS'
     }
     return $badges[$mode]
@@ -229,6 +235,7 @@ function Build-Segment($key) {
         'showCaveman' {
             if (-not $showCaveman) { return $null }
             $badge = Get-CavemanBadge $data.session_id
+            if ($badge -eq 'off') { return "${DIM}[caveman off]${RESET}" }
             if ($badge) { return "${ORANGE}[${badge}]${RESET}" }
             return $null
         }

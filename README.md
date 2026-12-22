@@ -24,7 +24,7 @@ The bar updates live with every message you send. When limits get critical:
 | 🤖 **Model** | The Claude model currently active in your session |
 | ⚡ **Session bar** | Remaining capacity in your 5-hour usage window |
 | ⏳ **Reset countdown** | Time until your 5-hour window resets |
-| 🪨 **Caveman badge** | Active [caveman](https://github.com/JuliusBrussee/caveman) mode, e.g. `[CAVEMAN]` — hidden when caveman is off or not installed |
+| 🪨 **Caveman badge** | Active [caveman](https://github.com/JuliusBrussee/caveman) mode, e.g. `[CAVEMAN]` or `[ULTRACAVE]`, and `[caveman off]` when inactive — hidden if caveman's hooks aren't installed |
 | 🧠 **Context bar** | Remaining context window space, with token count |
 | ⚠️ **Compact warning** | Appears when context is at least 50% full (configurable), shortly before auto-compact |
 | 📅 **Weekly bar** | Appears only when your 7-day usage reaches 80% (configurable) |
@@ -166,6 +166,12 @@ By default, the installer makes Claude Code compact the conversation at **55%** 
 ## Caveman integration
 
 If you use [caveman](https://github.com/JuliusBrussee/caveman), its active mode can be shown in this status bar, so you don't have to choose between the two status lines. The badge is on by default and can be turned off in the setup.
+
+| Badge | Meaning |
+|-------|---------|
+| `[CAVEMAN]` `[ULTRACAVE]` `[MEGACAVE]` | The active mode |
+| `[CAVEMAN:LITE]` `[CAVEMAN:FULL]` `[CAVEMAN:ULTRA]` … | The active level, with older caveman versions |
+| `[caveman off]` | Caveman is installed but inactive in this session |
 
 It reads the mode files written by caveman's **hooks** (`~/.claude/.caveman-sessions/` and `~/.claude/.caveman-active`). If you only installed the caveman *skill*, those files don't exist and no badge appears.
 

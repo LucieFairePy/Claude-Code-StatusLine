@@ -59,7 +59,7 @@ const FEATURES = [
   { key: 'showModel',     icon: E.robot, label: 'Model name',             short: 'Model'     },
   { key: 'showSession',   icon: E.bolt,  label: 'Session usage  (5h)',     short: 'Session'   },
   { key: 'showCountdown', icon: E.timer, label: 'Reset countdown',         short: 'Countdown' },
-  { key: 'showCaveman',   icon: E.rock,  label: 'Caveman mode  (if active)', short: 'Caveman'  },
+  { key: 'showCaveman',   icon: E.rock,  label: 'Caveman mode',           short: 'Caveman'  },
   { key: 'showContext',   icon: E.brain, label: 'Context window',          short: 'Context'   },
   { key: 'showCompact',   icon: E.warn,  label: 'Compact warning',         short: 'Compact'   },
   { key: 'showWeekly',    icon: E.cal,   label: 'Weekly usage',            short: 'Weekly'    },

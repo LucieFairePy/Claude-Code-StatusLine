@@ -146,7 +146,7 @@ function Draw-Menu($opts) {
     Write-Host ("    [1]  " + (Toggle-Label $opts.showModel)     + "   Model name")          -ForegroundColor (Toggle-Color $opts.showModel)
     Write-Host ("    [2]  " + (Toggle-Label $opts.showSession)   + "   Session usage (5h)")   -ForegroundColor (Toggle-Color $opts.showSession)
     Write-Host ("    [3]  " + (Toggle-Label $opts.showCountdown) + "   Reset countdown")      -ForegroundColor (Toggle-Color $opts.showCountdown)
-    Write-Host ("    [C]  " + (Toggle-Label $opts.showCaveman)   + "   Caveman mode (if active)") -ForegroundColor (Toggle-Color $opts.showCaveman)
+    Write-Host ("    [C]  " + (Toggle-Label $opts.showCaveman)   + "   Caveman mode") -ForegroundColor (Toggle-Color $opts.showCaveman)
     Write-Host ""
     Write-Host "  LINE 2  (bottom row)" -ForegroundColor DarkGray
     Write-Line
