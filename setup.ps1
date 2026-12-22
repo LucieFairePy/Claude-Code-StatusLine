@@ -11,6 +11,28 @@ $SETTINGS   = Join-Path $CLAUDE_DIR "settings.json"
 $CFG_FILE   = Join-Path $CLAUDE_DIR "statusline-config.json"
 $PS1_DEST   = Join-Path $CLAUDE_DIR "statusline-wrapper.ps1"
 
+# Claude Code compacts when context reaches this %. 55 leaves a margin below 60.
+$AUTOCOMPACT_VAR = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
+$AUTOCOMPACT_PCT = "55"
+
+function Set-AutoCompact($settings, [bool]$enabled) {
+    $current = $null
+    if ($settings.env) { $current = $settings.env.$AUTOCOMPACT_VAR }
+    if ($enabled) {
+        if ($settings.autoCompactEnabled -eq $false) { $settings.autoCompactEnabled = $true }
+        $pct = 0.0
+        # Already below 60%: keep the user's value
+        if ([double]::TryParse([string]$current, [ref]$pct) -and $pct -ge 1 -and $pct -lt 60) { return }
+        if (-not $settings.env) {
+            $settings | Add-Member -NotePropertyName env -NotePropertyValue ([PSCustomObject]@{}) -Force
+        }
+        $settings.env | Add-Member -NotePropertyName $AUTOCOMPACT_VAR -NotePropertyValue $AUTOCOMPACT_PCT -Force
+    } elseif ([string]$current -eq $AUTOCOMPACT_PCT) {
+        $settings.env.PSObject.Properties.Remove($AUTOCOMPACT_VAR)
+        if (@($settings.env.PSObject.Properties).Count -eq 0) { $settings.PSObject.Properties.Remove("env") }
+    }
+}
+
 # ─── CONSOLE HELPERS ──────────────────────────────────────────────────────────
 
 function Write-Step($msg) { Write-Host "  >> $msg" -ForegroundColor Cyan }
@@ -144,6 +166,11 @@ function Draw-Menu($opts) {
     } else {
         Write-Host "    [7]        (enable weekly to configure)" -ForegroundColor DarkGray
     }
+    Write-Host ""
+    Write-Host "  AUTO-COMPACT" -ForegroundColor DarkGray
+    Write-Line
+    Write-Host ""
+    Write-Host ("    [A]  " + (Toggle-Label $opts.autoCompact) + "   Compact context before 60% (at $AUTOCOMPACT_PCT%)") -ForegroundColor (Toggle-Color $opts.autoCompact)
     Write-Host ""
     Write-Host "  STYLE" -ForegroundColor DarkGray
     Write-Line
@@ -366,20 +393,19 @@ function Build-DefaultLayout($opts) {
 function Show-CustomizeMenu {
     $BAR_WIDTHS          = @(6, 8, 10, 12)
     $WEEKLY_THRESHOLDS   = @(0, 50, 60, 70, 80, 90)
-    $COMPACT_THRESHOLDS  = @(0, 50, 60, 70, 80, 90)
 
     $opts = [PSCustomObject]@{
         showModel = $true; showSession = $true; showCountdown = $true
         showCaveman = $true
         showContext = $true; showCompact = $true; showWeekly = $true
-        weeklyThreshold = 80; compactThreshold = 80; barWidth = 8
+        weeklyThreshold = 80; compactThreshold = 50; barWidth = 8; autoCompact = $true
         layout = $null
     }
 
     if (Test-Path $CFG_FILE) {
         try {
             $ex = Get-Content $CFG_FILE -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($p in @('showModel','showSession','showCountdown','showCaveman','showContext','showCompact','showWeekly','weeklyThreshold','compactThreshold','barWidth')) {
+            foreach ($p in @('showModel','showSession','showCountdown','showCaveman','showContext','showCompact','showWeekly','weeklyThreshold','compactThreshold','barWidth','autoCompact')) {
                 if ($ex.PSObject.Properties.Name -contains $p) { $opts.$p = $ex.$p }
             }
             # Load layout: convert JSON arrays back to PS arrays
@@ -400,6 +426,9 @@ function Show-CustomizeMenu {
     }
 
     while ($true) {
+        # A warning at 60%+ would never show once context is compacted before that
+        if ($opts.autoCompact -and $opts.compactThreshold -ge 60) { $opts.compactThreshold = 50 }
+        $COMPACT_THRESHOLDS = if ($opts.autoCompact) { @(0, 40, 50) } else { @(0, 40, 50, 60, 70, 80, 90) }
         Draw-Menu $opts
         $c = (Read-Host "  >").Trim().ToUpper()
         switch ($c) {
@@ -429,6 +458,7 @@ function Show-CustomizeMenu {
                 if ($idx -lt 0) { $idx = 0 }
                 $opts.barWidth = $BAR_WIDTHS[($idx + 1) % $BAR_WIDTHS.Length]
             }
+            "A" { $opts.autoCompact = -not $opts.autoCompact }
             "L" { Show-LayoutMenu $opts }
             "N" {
                 Draw-Preview $opts
@@ -520,6 +550,7 @@ function Invoke-Install {
     } else {
         $settingsObj | Add-Member -NotePropertyName statusLine -NotePropertyValue $cmdValue
     }
+    Set-AutoCompact $settingsObj $config.autoCompact
     [System.IO.File]::WriteAllBytes($SETTINGS, [System.Text.Encoding]::UTF8.GetBytes(($settingsObj | ConvertTo-Json -Depth 10)))
     Write-Ok "settings.json updated."
     Write-Line
@@ -545,6 +576,9 @@ function Invoke-Uninstall {
         try {
             $s = [System.IO.File]::ReadAllText($SETTINGS, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
             $s.PSObject.Properties.Remove("statusLine")
+            $cfg = $null
+            try { $cfg = Get-Content $CFG_FILE -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+            if ($cfg.autoCompact) { Set-AutoCompact $s $false }
             [System.IO.File]::WriteAllBytes($SETTINGS, [System.Text.Encoding]::UTF8.GetBytes(($s | ConvertTo-Json -Depth 10)))
             Write-Ok "Removed statusLine."
         } catch { Write-Warn "Could not patch settings.json." }

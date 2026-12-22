@@ -70,6 +70,25 @@ const DEFAULT_LAYOUT = [
   ['showContext', 'showCompact', 'showWeekly'],
 ];
 
+// ── Auto-compact ───────────────────────────────────────────────────────────
+
+// Claude Code compacts when context reaches this %. 55 leaves a margin below 60.
+const AUTOCOMPACT_VAR = 'CLAUDE_AUTOCOMPACT_PCT_OVERRIDE';
+const AUTOCOMPACT_PCT = '55';
+
+function applyAutoCompact(settings, enabled) {
+  const current = settings.env && settings.env[AUTOCOMPACT_VAR];
+  if (enabled) {
+    if (settings.autoCompactEnabled === false) settings.autoCompactEnabled = true;
+    const pct = Number(current);
+    if (pct >= 1 && pct < 60) return;   // already below 60%: keep the user's value
+    settings.env = { ...settings.env, [AUTOCOMPACT_VAR]: AUTOCOMPACT_PCT };
+  } else if (String(current) === AUTOCOMPACT_PCT) {
+    delete settings.env[AUTOCOMPACT_VAR];
+    if (Object.keys(settings.env).length === 0) delete settings.env;
+  }
+}
+
 // ── Sample data for preview ────────────────────────────────────────────────
 
 const SAMPLE = {
@@ -137,7 +156,7 @@ function renderPreview(opts) {
   const w   = opts.barWidth || 8;
   const thr = {
     weekly:  opts.weeklyThreshold  !== undefined ? opts.weeklyThreshold  : 80,
-    compact: opts.compactThreshold !== undefined ? opts.compactThreshold : 80,
+    compact: opts.compactThreshold !== undefined ? opts.compactThreshold : 50,
   };
   const layout = (opts.layout && opts.layout.length > 0) ? opts.layout : DEFAULT_LAYOUT;
 
@@ -225,7 +244,8 @@ async function runWizard() {
     showCompact:      ex(existing, 'showCompact',       true),
     showWeekly:       ex(existing, 'showWeekly',        true),
     weeklyThreshold:  ex(existing, 'weeklyThreshold',   80),
-    compactThreshold: ex(existing, 'compactThreshold',  80),
+    autoCompact:      ex(existing, 'autoCompact',       true),
+    compactThreshold: ex(existing, 'compactThreshold',  50),
     barWidth:         ex(existing, 'barWidth',           8),
     layout:           ex(existing, 'layout',            DEFAULT_LAYOUT),
   };
@@ -284,7 +304,26 @@ async function runWizard() {
     opts.weeklyThreshold = parseInt(s2.weeklyThreshold, 10);
   }
 
-  // ── Step 2b: Compact threshold ────────────────────────────────────────────
+  // ── Step 2b: Auto-compact ─────────────────────────────────────────────────
+
+  screen(opts, 'Step 2 / 4  —  Auto-compact');
+
+  const s2a = await inquirer.prompt([{
+    type:    'list',
+    name:    'autoCompact',
+    message: 'When should Claude Code compact the context automatically?',
+    default: opts.autoCompact ? 0 : 1,
+    choices: [
+      { name: `Before 60%  (at ${AUTOCOMPACT_PCT}%, default)`, value: true },
+      { name: 'Claude Code default', value: false },
+    ],
+  }]);
+
+  opts.autoCompact = s2a.autoCompact;
+  // A warning at 60%+ would never show once context is compacted before that
+  if (opts.autoCompact && opts.compactThreshold >= 60) opts.compactThreshold = 50;
+
+  // ── Step 2c: Compact threshold ────────────────────────────────────────────
 
   if (opts.showCompact) {
     screen(opts, 'Step 2 / 4  —  Compact visibility');
@@ -297,11 +336,14 @@ async function runWizard() {
       choices: [
         { name: 'Always visible', value: '0' },
         new inquirer.Separator(),
-        { name: 'From 50% used', value: '50' },
-        { name: 'From 60% used', value: '60' },
-        { name: 'From 70% used', value: '70' },
-        { name: 'From 80% used  (default)', value: '80' },
-        { name: 'From 90% used', value: '90' },
+        { name: 'From 40% used', value: '40' },
+        { name: 'From 50% used  (default)', value: '50' },
+        ...(opts.autoCompact ? [] : [
+          { name: 'From 60% used', value: '60' },
+          { name: 'From 70% used', value: '70' },
+          { name: 'From 80% used', value: '80' },
+          { name: 'From 90% used', value: '90' },
+        ]),
       ],
     }]);
 
@@ -553,6 +595,7 @@ async function install(opts) {
   }
 
   settingsObj.statusLine = cmdValue;
+  applyAutoCompact(settingsObj, opts.autoCompact);
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settingsObj, null, 2), 'utf8');
   ok('settings.json updated.');
 
@@ -601,6 +644,7 @@ async function uninstall() {
     try {
       const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
       delete s.statusLine;
+      if ((loadExisting() || {}).autoCompact) applyAutoCompact(s, false);
       fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2), 'utf8');
       ok('Removed statusLine from settings.json.');
     } catch { warn('Could not patch settings.json.'); }

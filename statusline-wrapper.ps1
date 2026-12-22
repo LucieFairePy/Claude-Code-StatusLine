@@ -49,7 +49,7 @@ $showContext      = Cfg-Bool 'showContext'      $true
 $showCompact      = Cfg-Bool 'showCompact'      $true
 $showWeekly       = Cfg-Bool 'showWeekly'       $true
 $weeklyThreshold  = Cfg-Int  'weeklyThreshold'  80
-$compactThreshold = Cfg-Int  'compactThreshold' 80
+$compactThreshold = Cfg-Int  'compactThreshold' 50
 $barWidth         = Cfg-Int  'barWidth'         8
 
 # Layout: array of arrays of feature keys, defines lines and order

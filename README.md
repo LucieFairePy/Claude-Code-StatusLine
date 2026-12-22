@@ -11,8 +11,8 @@
 The bar updates live with every message you send. When limits get critical:
 
 ```
-  🤖 Claude Opus 4.7   │   ⚡ ##------ 28%   │   ⏳ reset 47m
-  🧠 ##------ 22% (44k)   │   ⚠️  compact soon
+  🤖 Claude Opus 4.7   │   ⚡ ##------ 28%   │   ⏳ reset 47m   │   [CAVEMAN]
+  🧠 ####---- 48% (96k)   │   ⚠️  compact soon
 ```
 
 ---
@@ -26,8 +26,8 @@ The bar updates live with every message you send. When limits get critical:
 | ⏳ **Reset countdown** | Time until your 5-hour window resets |
 | 🪨 **Caveman badge** | Active [caveman](https://github.com/JuliusBrussee/caveman) mode, e.g. `[CAVEMAN]` — hidden when caveman is off or not installed |
 | 🧠 **Context bar** | Remaining context window space, with token count |
-| ⚠️ **Compact warning** | Appears when context is >80% full |
-| 📅 **Weekly bar** | Appears only when your 7-day usage is >80% |
+| ⚠️ **Compact warning** | Appears when context is at least 50% full (configurable), shortly before auto-compact |
+| 📅 **Weekly bar** | Appears only when your 7-day usage reaches 80% (configurable) |
 
 **Bar colors:**
 - 🟢 Green — more than 60% remaining
@@ -88,15 +88,18 @@ Claude Code supports a custom `statusLine` command in `~/.claude/settings.json`.
 This project provides:
 
 - **`statusline-wrapper.ps1`** — A self-contained PowerShell script that reads the JSON, formats your configured layout into colored lines, and prints them to stdout. No external dependencies — pure PowerShell 5.1.
-- **`statusline-config.json`** — Your saved preferences (which indicators to show, their order, layout, bar width, thresholds). Generated during install.
+- **`statusline-config.json`** — Your saved preferences (which indicators to show, their order, layout, bar width, thresholds, auto-compact). Generated during install.
 
-The installer patches `~/.claude/settings.json` to register the wrapper:
+The installer backs up `~/.claude/settings.json`, then patches it to register the wrapper and set auto-compact:
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "powershell -NoProfile -NonInteractive -File \"C:\\Users\\<you>\\.claude\\statusline-wrapper.ps1\""
+    "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\<you>\\.claude\\statusline-wrapper.ps1\""
+  },
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "55"
   }
 }
 ```
@@ -114,11 +117,11 @@ The wizard walks you through four steps, with a live preview that updates as you
 **Step 1 — Features**  
 Toggle each indicator on or off with Space, confirm with Enter.
 
-**Step 2 — Visibility thresholds**  
-Choose when the Weekly bar and Compact warning appear: always, or only from 50 / 60 / 70 / 80 / 90% usage.
+**Step 2 — Thresholds and auto-compact**  
+Choose when the Weekly bar appears (always, or from 50–90% usage), whether context is compacted before 60%, and when the Compact warning appears (always, or from 40 / 50% used — up to 90% if you keep Claude Code's default auto-compact).
 
 **Step 3 — Layout**  
-Choose 1, 2, or 3 lines. For each line, pick features one at a time — **the order you pick is the order they display**. Remaining features fill the next line automatically.
+Choose 1, 2, or 3 lines. For each line, pick features one at a time — **the order you pick is the order they display**. On the last line, **Done** adds whatever is left.
 
 ```
   Line 1 — first feature:
@@ -139,10 +142,24 @@ When Node.js is not available, a keyboard-driven menu is shown instead. Features
 - **[1]–[6]** and **[C]** toggle individual indicators
 - **[7] / [8]** cycle visibility thresholds for Weekly and Compact
 - **[9]** cycle bar width
+- **[A]** toggle auto-compact before 60%
 - **[L]** open the layout menu — choose number of lines, then pick features in display order for each line
 - **[N]** preview and apply
 
 Your choices are saved to `~/.claude/statusline-config.json` and pre-filled next time you reconfigure.
+
+---
+
+## Auto-compact before 60%
+
+By default, the installer makes Claude Code compact the conversation at **55%** of the context window, so it happens before 60%. The status bar itself can't trigger compaction: this is done with Claude Code's own `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` setting.
+
+- If you already set a value below 60, it is kept.
+- To opt out, choose **Claude Code default** in the wizard, or toggle **[A]** in the PowerShell menu.
+- Uninstalling removes the value the installer uses (`55`).
+- A single very large message or tool result can still push context past 60% before compaction runs.
+- Claude Code [only applies this setting](https://code.claude.com/docs/en/env-vars) in sessions that compact before the model's context limit, and measures it against the auto-compact window. If you set a smaller window (e.g. with `/autocompact`), compaction happens earlier.
+- `DISABLE_AUTO_COMPACT=1` turns auto-compaction off entirely and takes precedence.
 
 ---
 
